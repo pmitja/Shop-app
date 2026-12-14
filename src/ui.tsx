@@ -83,7 +83,7 @@ export function PriceLog({prices,stores,foods,open,allPrices}:{allPrices:Price[]
     return <button key={p.id} disabled={!open} className="logrow" onClick={()=>open?.(p.food)}>
       {f?<Art index={f.icon}/>:<Logo store={s}/>}
       <span><b>{f?.name||s?.name}</b>
-      <small>{f&&s?.name+' · '}{dateText(p.date)} · {p.source}</small>
+      <small>{f&&s?.name+' · '}{p.pack&&p.pack+' · '}{dateText(p.date)} · {p.source}</small>
       {p.offer&&<small>{p.offer.title}</small>}{p.source!=='Primer'&&<small>Vnos {new Date(p.at).toLocaleDateString('sl-SI')} {new Date(p.at).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'})}</small>}</span>
       <span className="right"><b>{money(p.cents)}</b>{isSale(p)?<Promotion p={p} prices={allPrices}/>:<small>Redna</small>}</span>
     </button>

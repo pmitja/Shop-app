@@ -1,3 +1,4 @@
+import {quoteBatch} from './shop-search.ts'
 import {cartRoutes} from './cart.ts'
 import express from 'express'
 import {randomBytes,createHash,timingSafeEqual,scrypt} from 'node:crypto'
@@ -116,6 +117,18 @@ app.post('/api/leaflets',async(req,res)=>{
     const prices=onlyFavorites(deals,foods,store,today,at)
     res.json({prices,check:{store,at,partial,ids:prices.map(p=>p.id),signature:signature(foods)}})
   }catch{res.sendStatus(502)}
+})
+const favorite=selection.shape.foods.element.extend({
+  accepted:z.array(z.string().max(60)).max(1000).optional(),
+  link:z.object({url:z.string().max(512),title:z.string().max(260)}).optional()
+})
+const batch=z.object({store:z.enum(['spar','dm']),foods:z.array(favorite).min(1).max(6)})
+app.post('/api/web-prices',async(req,res)=>{
+  const input=batch.safeParse(req.body)
+  if(!input.success)return res.sendStatus(400)
+  const {store,foods}=input.data
+  const list=foods.map(({link,...f})=>({...f,icon:15,web:link?{[store]:link}:undefined}))
+  res.json(await quoteBatch(store,list,day()))
 })
 cartRoutes(app,req=>digest(cookie(req)!),local)
 app.use(express.static('local-dist',{dotfiles:'deny',index:'index.html'}))

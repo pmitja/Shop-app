@@ -11,11 +11,19 @@ V Neonu je shranjenih šest dogodkov iz prvotne aplikacije. Če so še prisotni 
 ## Nakupovanje
 
 - V **Moji izdelki** vpišite izdelek in točno pakiranje. Izdelke na seznam dodajte s plusom.
-- V **Trgovinah** vključite priljubljene trgovine in svoje kartice. **Osveži akcije** na nakupovalnem seznamu preveri letake in spletne ponudbe Hoferja, Lidla, Spara in Tuša ter spletne cene zobnih past in dezodorantov v dm. Preverja se tudi ob odprtju enkrat na dan in ob spremembi zbirke. Vzorčni izdelki so izključeni.
+- V **Trgovinah** vključite priljubljene trgovine in svoje kartice. **Osveži akcije** na nakupovalnem seznamu preveri letake in spletne ponudbe Hoferja, Lidla, Spara in Tuša ter spletne cene priljubljenih izdelkov pri SPAR in dm. Imena izdelkov se pošljejo iskalnikoma vključenih trgovin. Preverjanje poteka po sklopih, število preverjenih izdelkov je prikazano pri trgovini. Letaki in izbrane kategorije dm se preverijo tudi ob prvem odprtju tisti dan in ob spremembi zbirke. V **Trgovinah** lahko vključite še dnevno iskanje po imenih za vsako spletno trgovino posebej. Vzorčni izdelki so izključeni.
 - Če je pri ponudbi navedena dodatna znamka ali različica, označite **To je moj izdelek**. Izbira se shrani. Pri mlečnih izdelkih imajo prednost potrjene različice brez laktoze. Po potrebi izberite **Samo brez laktoze**.
 - Akcijska cena velja do vključno navedenega datuma. Če iztek ni znan, se upošteva samo na dan opažanja. Podatek **Delno** pomeni nepopoln pregled. Prej potrjene veljavne ponudbe lahko ostanejo do izteka. Letaki z neberljivim besedilom in nejasnimi pogoji lahko vsebujejo dodatne ponudbe. Za Müller odprite letak in vnesite ali skenirajte ceno.
 - Pod **Trgovine → Spletni nakup in prevzem** so bližnjice do izbranih izdelkov v dm. V trgovini dm opravite nakup in izberite prevzem. Aplikacija ne oddaja naročil. Znesek spletnega nakupa je vsota znanih cen za prikazane količine, brez stroškov dostave.
 - Preden potrdite skeniran račun, preverite cene, izbrane izdelke in količine. Fotografije obdela brskalnik. Po potrditvi se kupljeni izdelki prečrtajo. Prečrtane izdelke shranite z **Zaključi nakup**.
+
+## Načrt nakupa in primerjava pakiranj
+
+V povzetku seznama izberite **Načrt nakupa**. Samodejni način pri 0 € izbere najnižji skupni znesek. Če vpišete 2 €, pri izbiri vsako dodatno trgovino ovrednoti z 2 €. Ob izenačenju izbere manj obiskov. Prikazani zneski vključujejo le cene izdelkov. Izberete lahko tudi omejitev števila trgovin ali posamezno trgovino, ki ima vse potrebne cene. Izbira se uskladi med napravami in posodobi razporeditev za spletni košarici. Če omejitve ni mogoče izpolniti, se pojavi opozorilo in seznam prikaže najcenejšo razpoložljivo možnost.
+
+Načrt primerja še nekupljene izdelke z znano ceno za izbrano pakiranje. Izdelke brez cene našteje posebej. Pri več kot 12 neobveznih trgovinah uporabi približen izbor kombinacij. Cene se lahko razlikujejo glede na prevzemno mesto.
+
+V podrobnostih izdelka so cene preračunane na kg, liter ali kos. Pri **Vnesi novo ceno** lahko vpišete drugo pakiranje istega izdelka. Drugačna pakiranja so namenjena primerjavi in ne spremenijo količin v načrtu. V spletni košarici SPAR lahko spremenjeno količino potrdite za posamezni nakup.
 
 ## Spletna košarica na računalniku
 
@@ -35,6 +43,6 @@ Privzeti naslov 127.0.0.1 deluje na tem računalniku. Strežnik ni javno objavlj
 
 Za izvorno kodo uporabljajte **src/**, **server/** in **tests/** v korenu. Podmapa **kosarica/** je starejši projekt za Sites. Njegov objavljeni strežnik je umaknjen in vrača HTTP 410. Vtičnik Sites nima funkcije za izbris projekta in stare zbirke D1.
 
-Uporabljajte Node.js 24 ali novejšega. Za novo namestitev zaženite `npm ci`, nato `npx playwright install chromium` za dm. Nastavite DATABASE_URL v .env.local. Ukaz `npm run db:setup` pripravi shemo kosarica. Na tem računalniku je to že opravljeno. `npm run dev` preveri tipe, zgradi aplikacijo in zažene strežnik. `npm test` zažene lokalne preizkuse brez pisanja v bazo. `node --env-file=.env.local tools/local-qa.mjs --dm` preveri prijavo in povezavo z dm v ločeni začasni shemi Neon. Ob koncu odstrani le to testno shemo.
+Uporabljajte Node.js 24 ali novejšega. Za novo namestitev zaženite `npm ci`, nato `npx playwright install chromium` za dm. Nastavite DATABASE_URL v .env.local. Ukaz `npm run db:setup` pripravi shemo kosarica. Na tem računalniku je to že opravljeno. `npm run dev` preveri tipe, zgradi aplikacijo in zažene strežnik. `npm test` zažene lokalne preizkuse brez pisanja v bazo. `node --env-file=.env.local tools/local-qa.mjs --prices --dm` preveri prijavo, iskanje cen v SPAR in dm ter usklajevanje načrta v ločeni začasni shemi Neon. Ob koncu odstrani le to testno shemo.
 
 Strežnik streže samo local-dist. Brskalnik pošilja vnose lokalnemu API-ju, ki uporablja Neon Postgres. Podatki iz Sites so bili preneseni v shemo kosarica po vrstnem redu dogodkov. Zasebna varnostna kopija je v .private/sites-events.json. Mape .private, datoteke .env.local in dnevnikov ne objavljajte.

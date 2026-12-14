@@ -42,7 +42,7 @@ export function compatible(f:Food,title:string,key:Market='spar'){
   const target=pack(title.match(/\d+\s*[×x]\s*\d+(?:[.,]\d+)?\s*(ml|kg|g|l)\b/i)?.[0]||title)
   return !!size&&size===target
 }
-export type SearchProduct=ProductLink&{unavailable?:boolean}
+export type SearchProduct=ProductLink&{unavailable?:boolean,quote?:{cents:number,regular?:number,promo?:boolean,kilo?:number}}
 export type PackChoice={count:number,label:string,difference:string}
 export type PackConfirmation={url:string,requested:number,count:number}
 

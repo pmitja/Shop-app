@@ -1,12 +1,13 @@
-export type Store = { id:string, name:string, active:boolean, flyer?:string, card?:boolean }
+export type Store = { id:string, name:string, active:boolean, flyer?:string, card?:boolean, webDaily?:boolean }
 export type ProductLink={url:string,title:string,alternativeFor?:string}
 export type Food = { web?:Record<string,ProductLink>, id:string, name:string, unit:string, icon:number, hidden?:boolean, sample?:boolean, dairy?:'prefer'|'only'|'any', accepted?:string[] }
-export type Price = { id:string, food:string, store:string, cents:number, date:string, at:string, until?:string, source:'Ročno'|'Račun'|'Etiketa'|'Primer'|'Letak'|'Splet', promo?:boolean, regular?:number, offer?:{title:string, link:string, key:string, target:string, free:boolean, review:boolean, card?:string} }
+export type Price = { pack?:string, id:string, food:string, store:string, cents:number, date:string, at:string, until?:string, source:'Ročno'|'Račun'|'Etiketa'|'Primer'|'Letak'|'Splet', promo?:boolean, regular?:number, offer?:{title:string, link:string, key:string, target:string, free:boolean, review:boolean, card?:string} }
 export type FlyerCheck={store:string,at:string,signature:string,ids:string[],partial:boolean,suggestions?:Price[]}
 export type Line = { qty:number, done:boolean, paid?:Price }
 export type Basket = { id:string, date:string, lines:{food:string,name:string,unit:string,qty:number,price?:Price}[] }
-export type Data = { foods:Food[], stores:Store[], prices:Price[], list:Record<string,Line>, baskets:Basket[], demo:boolean, checks?:FlyerCheck[] }
-export type Change = {
+export type Strategy={threshold:number,limit?:number,store?:string}
+export type Data = { strategy?:Strategy, foods:Food[], stores:Store[], prices:Price[], list:Record<string,Line>, baskets:Basket[], demo:boolean, checks?:FlyerCheck[] }
+export type Change = { strategy?:Strategy,
   id:string, foods?:Food[], stores?:Store[], prices?:Price[],
   lines?:{food:string,line:Line|null}[], basket?:Basket, clearDemo?:boolean,
   replace?:Data, checks?:FlyerCheck[]
@@ -109,7 +110,7 @@ export function apply(data:Data, event:Change):Data {
   }
   let baskets=event.basket?[...data.baskets,event.basket]:data.baskets
   if(event.clearDemo) baskets=baskets.map(b=>({...b,lines:b.lines.filter(l=>l.price?.source!=='Primer'&&foods.some(f=>f.id===l.food))})).filter(b=>b.lines.length)
-  return {foods,list,prices,checks,stores:upsert(data.stores,event.stores),demo:data.demo&&!event.clearDemo,baskets}
+  return {strategy:event.strategy??data.strategy,foods,list,prices,checks,stores:upsert(data.stores,event.stores),demo:data.demo&&!event.clearDemo,baskets}
 }
 
 export const isSale=(p:Price)=>!!(p.until||p.promo||(p.offer&&p.source!=='Splet'))
@@ -132,7 +133,7 @@ export function regularFor(prices:Price[],p:Price){
   if(p.offer?.free||p.offer?.review)return undefined
   const at=p.offer?localDate(new Date(p.at)):p.date
   let found:Price|undefined
-  for(const x of prices)if(x.store===p.store&&x.food===p.food&&!isSale(x)&&x.date<=at&&x.at<=p.at&&
+  for(const x of prices)if(x.store===p.store&&x.food===p.food&&x.pack===p.pack&&!isSale(x)&&x.date<=at&&x.at<=p.at&&
     (!found||x.date>found.date||x.date===found.date&&x.at>found.at))found=x
   return found?.cents
 }
@@ -156,7 +157,7 @@ export function flyerChange(data:Data,check:FlyerCheck,prices:Price[],today:stri
   const past=data.checks?.find(c=>c.store===check.store)
   if(check.partial&&past){
     for(const row of [...data.prices,...past.suggestions||[]]){
-      if(!past.ids.includes(row.id)||!row.until||row.until<today||prices.some(p=>p.offer?.key===row.offer?.key&&p.food===row.food))continue
+      if(!past.ids.includes(row.id)||!(row.until?row.until>=today:row.source==='Splet'&&row.date===today)||prices.some(p=>p.offer?.key===row.offer?.key&&p.food===row.food))continue
       ids.add(row.id)
       if(!data.prices.some(old=>old.id===row.id))suggestions.push(row)
     }
@@ -175,7 +176,7 @@ export function offers(data:Data,food:string,today=day()) {
   const f=data.foods.find(x=>x.id===food)
   if(!f)return []
   for(const p of data.prices) {
-    if(p.food!==food||!inDate(p,today))continue
+    if(p.pack||p.food!==food||!inDate(p,today))continue
     if(p.offer){
       const s=data.stores.find(s=>s.id===p.store&&s.active)
       if(s&&isCurrent(data,p,f,today)&&permitted(f,s,p))flyers.push(p)

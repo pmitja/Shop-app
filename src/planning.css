@@ -1,0 +1,18 @@
+.planbutton,.routeoption{display:flex;align-items:center;text-align:left;width:100%;gap:9px}
+.planbutton{grid-column:1/-1;color:var(--deep);border-top:1px solid #bfdcc9;padding-top:13px;margin-top:16px;font-weight:800;font-size:.95rem}
+.planbutton span small{display:block;font-weight:600;margin:1px 0 0;font-size:.81rem}
+.planbutton b{margin-left:auto;font-size:.86rem}
+.planner p,.planner label,.planner h3,.planner details{margin-bottom:13px}
+.planner h3{margin-top:22px;font-size:1.04rem}
+.planner summary{cursor:pointer;color:var(--deep);padding:10px 0;font-weight:700}
+.planner .hint{margin-top:14px}
+.routeoption{padding:13px 10px;border:1px solid var(--border);border-radius:11px;margin:8px 0;font-size:.93rem}
+.routeoption[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);color:var(--deep);background:var(--light)}
+.routeoption span{overflow-wrap:anywhere}
+.routeoption svg,.routelogos{flex-shrink:0}
+.routeoption small{display:block;color:var(--muted);margin-top:3px}
+.routeoption strong{margin-left:auto;white-space:nowrap}
+.routelogos{display:flex}
+.routelogos .logo{width:24px;height:24px;border-radius:5px;border:1px solid white}
+.routelogos .logo+.logo{margin-left:-6px}
+@media(max-width:480px){.routelogos .logo:not(:first-child){display:none}.routeoption{gap:7px}.planbutton{padding-top:10px;margin-top:12px}}

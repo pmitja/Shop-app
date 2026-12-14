@@ -7,7 +7,7 @@ const b=await chromium.launch()
 try{
  const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
  p.setDefaultTimeout(15000)
- let start
+ let start,results
  p.on('pageerror',e=>console.log(e.message))
  await p.route('**/api/**',async route=>{
    const req=route.request()
@@ -19,7 +19,7 @@ try{
      if(body)events.push(eventSchema.parse(body))
      result={events:events.slice(Number(url.searchParams.get('after'))),cursor:events.length,more:false}
    }
-   if(url.pathname==='/api/shop/search')result=await search('spar',body.term)
+   if(url.pathname==='/api/shop/search')result=results=await search('spar',body.term)
    if(url.pathname==='/api/shop/start')start=body
    await route.fulfill({json:result})
  })
@@ -31,10 +31,15 @@ try{
  }
  await open()
  await p.locator('.onsearch button').click()
- const choices=p.locator('.suggest .packbuttons button')
+ const choices=p.locator('.suggest .packoption').filter({has:p.locator('a[href$="550810"]')}).locator('button')
  await choices.first().waitFor({timeout:30000})
- assert.equal(await choices.count(),4)
- assert.equal(await p.locator('.suggest').getByText('Ni na voljo').count(),1)
+ assert.equal(await choices.count(),2)
+ const larger=results.find(d=>d.url.endsWith('647267'))
+ if(larger){
+   const option=p.locator('.suggest .packoption').filter({has:p.locator('a[href$="647267"]')})
+   assert.equal(await option.getByText('Ni na voljo').count(),larger.unavailable?1:0)
+   assert.equal(await option.locator('button').count(),larger.unavailable?0:1)
+ }
  assert.equal(await p.locator('.suggest').getByText(/SALSA|MUTTI/).count(),0)
  const action=p.locator('.onbottom .primary')
  assert(await action.isDisabled())

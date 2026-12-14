@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {Check,ChevronRight,ExternalLink,LoaderCircle,Search,ShoppingCart} from 'lucide-react'
-import {type Change,type Food,type ProductLink,type Row,type Store,foodKey} from './model'
+import {type Change,type Food,type ProductLink,type Row,type Store,foodKey,money} from './model'
 import {type Market,type Progress,type CartEntry,chosenProduct,shopRows,sku,type SearchProduct,type PackConfirmation,alternatePack,confirmedCount,searchMatches,searchURL,transferSize,displayWeight} from './online'
+import {perUnit} from './units'
 import {Logo} from './ui'
 
 type Props={store:Store&{id:Market},rows:Row[],commit:(c:Omit<Change,'id'>)=>void}
@@ -102,6 +103,11 @@ export function OnlineCart({store,rows,commit}:Props){
           </button>)}
         </div>
       }
+      function quote({title,quote,unavailable}:SearchProduct){
+        if(!quote||unavailable)return null
+        const rate=quote.kilo?money(quote.kilo)+' / kg':perUnit(quote.cents,title)?.label
+        return <small>{money(quote.cents)}{rate&&' · '+rate}</small>
+      }
       function conversion(title:string){
         const {step,count,total,valid}=transferSize(f,line.qty,title,key)
         if(!step)return null
@@ -135,9 +141,10 @@ export function OnlineCart({store,rows,commit}:Props){
               const alt=alternatePack(f,line.qty,d.title,key)
               if(d.unavailable||alt)return <div key={d.url} className="packoption">
                 <a target="_blank" rel="noopener noreferrer" href={d.url}>{d.title} <ExternalLink size={14}/></a>
+                {quote(d)}
                 {d.unavailable?<small>Ni na voljo</small>:alt&&packButtons(d,alt)}
               </div>
-              return <div key={d.url}><button disabled={inFlight||!transferSize(f,line.qty,d.title,key).valid} onClick={()=>choose(f,d)}><Check size={16}/><span>{d.title}{conversion(d.title)}</span></button><a aria-label={'Odpri '+d.title} href={d.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/></a></div>
+              return <div key={d.url}><button disabled={inFlight||!transferSize(f,line.qty,d.title,key).valid} onClick={()=>choose(f,d)}><Check size={16}/><span>{d.title}{quote(d)}{conversion(d.title)}</span></button><a aria-label={'Odpri '+d.title} href={d.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/></a></div>
             })}
           </div>}
           {(o.error||o.results?.every(d=>d.unavailable))&&<a className="textbtn" href={searchURL(key,o.term||f.name)} target="_blank" rel="noopener noreferrer">Preveri v trgovini <ExternalLink size={13}/></a>}

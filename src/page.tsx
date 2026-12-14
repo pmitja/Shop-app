@@ -2,7 +2,10 @@
 
 import {useEffect,useState,useRef,useMemo} from 'react'
 import { ShoppingBasket, Apple, Store as Shop, History, Settings, ScanLine, Plus, Search, EllipsisVertical, ChevronDown, ChevronRight, Minus, TrendingDown, CircleHelp, X, BookOpen, Pencil, CloudOff, CloudCheck, ArrowDownToLine, Upload, Trash2, Tag, Camera, CheckCheck } from 'lucide-react'
-import {type Data,type Food,type Price,type Row,type Store,type Line,type Change, plan, offers, norm, day, uid, money, count, dateText, picture, pics, asCents, isSale, preference, dairyFood, lactoseFree, confirmed} from './model'
+import {type Data,type Food,type Price,type Row,type Store,type Line,type Change, offers, norm, day, uid, money, count, dateText, picture, pics, asCents, isSale, preference, dairyFood, lactoseFree, confirmed} from './model'
+import {comparisons,perUnit,differentSize,quantity} from './units'
+import {PlanButton,PlanPicker} from './PlanPicker'
+import {routes,applyRoute,pickRoute} from './planning'
 import {OnlineCart} from './cart'
 import {isMarket,type Market} from './online'
 import {Pickup,dmItems} from './pickup'
@@ -13,8 +16,8 @@ import {useFlyers,FlyerPanel,FlyerSettings,RefreshButton} from './flyers/panel'
 
 const nav=[['Seznam',ShoppingBasket],['Moji izdelki',Apple],['Trgovine',Shop],['Zgodovina',History]] as const
 const labels=['Nakupovalni seznam','Moji izdelki','Moje trgovine','Zgodovina']
-type View='online'|'pickup'|'flyers'|'add'|'new'|'edit'|'item'|'price'|'scan'|'info'|'settings'|'store'|'removeDemo'|'finish'|'delete'|'import'|'qty'|'basket'
-const titles:Record<View,string>={online:'Spletna košarica',pickup:'Spletni nakup v dm',flyers:'Ponudbe za moje izdelke',add:'Dodaj na seznam',new:'Nov izdelek',edit:'Uredi izdelek',item:'Podrobnosti izdelka',price:'Vnesi ceno',scan:'Skeniraj',info:'Kako primerjamo cene',settings:'Nastavitve',store:'Trgovina',removeDemo:'Odstranim vzorčne podatke?',finish:'Zaključi nakup',delete:'Odstranim izdelek?',import:'Uvozi podatke',qty:'Spremeni količino',basket:'Opravljen nakup'}
+type View='plan'|'online'|'pickup'|'flyers'|'add'|'new'|'edit'|'item'|'price'|'scan'|'info'|'settings'|'store'|'removeDemo'|'finish'|'delete'|'import'|'qty'|'basket'
+const titles:Record<View,string>={plan:'Načrt nakupa',online:'Spletna košarica',pickup:'Spletni nakup v dm',flyers:'Ponudbe za moje izdelke',add:'Dodaj na seznam',new:'Nov izdelek',edit:'Uredi izdelek',item:'Podrobnosti izdelka',price:'Vnesi ceno',scan:'Skeniraj',info:'Kako primerjamo cene',settings:'Nastavitve',store:'Trgovina',removeDemo:'Odstranim vzorčne podatke?',finish:'Zaključi nakup',delete:'Odstranim izdelek?',import:'Uvozi podatke',qty:'Spremeni količino',basket:'Opravljen nakup'}
 type Write=(change:Omit<Change,'id'>,message?:string)=>void
 const priceOrder=(a:Price,b:Price)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at)
 
@@ -41,7 +44,10 @@ function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket
   const flyers=useFlyers(data,commit,sync==='online')
   function openFlyers(){ show('flyers'); void flyers.check() }
   const today=day()
-  const items=useMemo(()=>plan(data,today),[data,today])
+  const plans=useMemo(()=>routes(data,today),[data,today])
+  const picked=pickRoute(plans,data.strategy||{threshold:0})
+  const route=picked??plans.efficient.at(-1)
+  const items=applyRoute(data,plans,route)
   const active=data.stores.filter(s=>s.active)
   const allFoods=data.foods.filter(f=>!f.hidden)
   const webMarkets=active.filter(s=>isMarket(s.id))
@@ -54,7 +60,7 @@ function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket
   const storeName=(id:string)=>data.stores.find(s=>s.id===id)?.name||'Brez cene'
   const groups=[...data.stores.map(s=>s.id),'none'].map(id=>{
     const rows=items.filter(r=>(r.store?.id||'none')===id)
-    return {id,s:data.stores.find(s=>s.id===id),n:rows.length,total:rows.reduce((n,r)=>n+r.amount,0)}
+    return {id,s:data.stores.find(s=>s.id===id),done:rows.filter(r=>r.line.done).length,n:rows.length,total:rows.reduce((n,r)=>n+r.amount,0)}
   }).filter(g=>g.n)
   const checked=items.filter(r=>r.line.done)
   const priceMissing=items.filter(r=>!r.price).length
@@ -152,17 +158,19 @@ function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket
       <aside className="side">
         <div className={total>=100000?"summary large":"summary"}>
           <img alt="" className="bag" src="/bag.webp"/>
-          <div className="sumcontent"><div className="sumlabel">Predvideni znesek</div>
+          <div className="sumcontent"><div className="sumlabel">{checked.length?'Skupaj s kupljenim':'Predvideni znesek'}</div>
             <div className="sumprice">{money(total)}</div>
             <button className="saving" onClick={()=>show('info')}><TrendingDown size={19}/>Prihranek {money(saved)}<CircleHelp size={15}/></button>
           </div>
           <div className="progress" aria-label="Napredek nakupa"><div><span>Kupljeno</span><strong>{checked.length} od {items.length}</strong></div>
           <div className="track"><div style={{width:progress+'%'}}/></div></div>
           {!!priceMissing&&<small>V znesku ni izdelkov brez cene ({priceMissing}).</small>}
+          <PlanButton plans={plans} route={route} open={()=>show('plan')}/>
+          {!picked&&route&&<small>Za prejšnji načrt manjkajo cene. Prikazan je najcenejši razpoložljivi načrt.</small>}
         </div>
         <section className="panel breakdown"><h2>Po trgovinah</h2>
           {groups.map(g=><button key={g.id} aria-pressed={group?.id===g.id} onClick={()=>filterStore(g.id)} className="group">
-            <Logo store={g.s}/><span><b>{storeName(g.id)}</b><small>{count(g.n)}</small></span><b className="subtotal">{g.s?money(g.total):'—'}</b><ChevronRight size={18}/></button>)}
+            <Logo store={g.s}/><span><b>{storeName(g.id)}</b><small>{g.done===g.n?'Kupljeno · '+g.n:g.done?'Za nakup · '+(g.n-g.done)+' od '+g.n:count(g.n)}</small></span><b className="subtotal">{g.s?money(g.total):'—'}</b><ChevronRight size={18}/></button>)}
           {!!webMarkets.length&&<div className="shoplinks"><b>Spletna košarica</b><div>{webMarkets.map(s=><button key={s.id} className="btn" onClick={()=>online(s.id)}><Logo store={s}/>{s.id==='spar'?'SPAR':s.name}</button>)}</div></div>}
           {!groups.length&&<p>Tu bodo prikazani seznami za posamezne trgovine.</p>}
         </section>
@@ -200,6 +208,7 @@ function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket
       </div>}
     </main>
     {view&&<Modal key={view} title={view==='item'&&chosen?chosen.name:titles[view]} close={()=>show(null)}>
+      {view==='plan'&&<PlanPicker data={data} plans={plans} save={strategy=>{save({strategy},'Seznam je razporejen po trgovinah.');reset();show(null)}}/>}
       {view==='online'&&currentMarket&&<OnlineCart store={{...currentMarket,id:market}} rows={items} commit={commit}/>}
       {view==='pickup'&&<Pickup transfer={()=>online('dm')} data={data} items={pickup} add={name=>{go(0);open(name,'new')}}/>}
       {view==='flyers'&&<FlyerPanel data={data} commit={commit} model={flyers} catalog={()=>go(1)}/>}
@@ -218,7 +227,7 @@ function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket
       {view==='basket'&&basket&&<><p>{dateText(basket.date)}</p>{basket.lines.map(l=><div className="logrow" key={l.food}><span><b>{l.name}</b><small>{l.qty} × {l.unit} · {storeName(l.price?.store||'')}</small><Promotion p={l.price} prices={data.prices} qty={l.qty}/></span><b className="subtotal">{l.price?money(Math.round(l.qty*l.price.cents)):'—'}</b></div>)}
         <button className="btn full" onClick={()=>{save({lines:basket.lines.filter(l=>allFoods.some(f=>f.id===l.food)&&!data.list[l.food]).map(l=>({food:l.food,line:{qty:l.qty,done:false}}))},'Manjkajoči izdelki so dodani.');go(0)}}><Plus/>Ponovi nakup</button></>}
       {view==='info'&&<><p>Pri vsakem izdelku primerjamo zadnje vnesene cene istega pakiranja v izbranih trgovinah. Po izteku akcije uporabimo zadnjo še veljavno ceno. Neznan rok pomeni, da akcija šteje le na dan opažanja. Na seznamu sta prikazani ceni za izbrano količino, v podrobnostih za eno pakiranje.</p>
-        <p>Prihranek je vsota razlik med izbrano in naslednjo najnižjo ceno, pomnoženih s količinami. Prevoz in izdelki brez primerljive cene niso vključeni.</p>
+        <p>Prihranek sešteva pozitivne razlike do naslednje cene za izbrano količino. V načrtu nakupa primerjamo zneske za še nekupljene izdelke. Če izbereš manj trgovin, lahko za nekatere izdelke plačaš več. Prevoz in izdelki brez primerljive cene niso vključeni.</p>
         <p>Znesek je ocena. Izberi izdelek za pregled cen in datumov.</p>{data.demo&&<p>Cene vzorčnih izdelkov so izmišljene. Ko vpišeš svojo ceno za vzorčni izdelek, se njegove vzorčne cene izbrišejo.</p>}</>}
       {view==='settings'&&<><div className="status"><CloudCheck size={22}/>{sync==='online'?'Podatki so usklajeni':sync==='loading'?'Povezovanje …':'Podatki čakajo na uskladitev'}</div>
         <p>Podatki se shranjujejo v Neon. Na drugi napravi uporabi isti račun in naslov lokalnega strežnika v svojem omrežju.</p>
@@ -301,7 +310,7 @@ function Quantity({f,line,save}:{f:Food,line:Line,save:(l:Line)=>void}){
 }
 
 function Details({data,f,show,toggle}:{data:Data,f:Food,show:(v:View)=>void,toggle:()=>void}){
-  const options=offers(data,f.id)
+  const options=comparisons(data,f)
   const log=data.prices.filter(p=>p.food===f.id&&confirmed(f,p)).reverse().sort(priceOrder)
   const [history,set]=useState(false)
   const [limit,more]=useState(20)
@@ -310,15 +319,17 @@ function Details({data,f,show,toggle}:{data:Data,f:Food,show:(v:View)=>void,togg
     <div className="itemtitle"><Art index={f.icon}/><span><b>{f.unit}</b>{(dairyFood(f.name)||preference(f)==='only')&&<small className="green">{preference(f)==='only'?'Samo brez laktoze':preference(f)==='prefer'?'Prednost ima različica brez laktoze':'Vse različice'}</small>}<small>{f.sample?'Vzorčni izdelek':f.hidden?'Odstranjeni izdelek':line?line.done?'Kupljeno':'Na seznamu':'Doma'}</small></span>
       {!f.hidden&&<button className="iconbtn" aria-label="Uredi izdelek" onClick={()=>show('edit')}><Pencil size={18}/></button>}</div>
     <div className="tabs"><button aria-pressed={!history} onClick={()=>set(false)}>Primerjava cen</button><button aria-pressed={history} onClick={()=>set(true)}>Zgodovina ({log.length})</button></div>
-    {history?<><PriceLog allPrices={data.prices} prices={log.slice(0,limit)} stores={data.stores}/>{log.length>limit&&<button className="btn full" onClick={()=>more(limit+20)}>Prikaži več</button>}</>:options.map(p=>{
+    {history?<><PriceLog allPrices={data.prices} prices={log.slice(0,limit)} stores={data.stores}/>{log.length>limit&&<button className="btn full" onClick={()=>more(limit+20)}>Prikaži več</button>}</>:options.map(({p,unit})=>{
       const s=data.stores.find(s=>s.id===p.store)
       return <div key={p.id} className="logrow"><Logo store={s}/><span><b>{s?.name}</b>
-      {isSale(p)?<><small className="orange">Akcija · {p.source}</small><Promotion p={p} prices={data.prices}/></>:<small>Redna · {dateText(p.date)}</small>}{p.offer&&<a href={p.offer.link} className="deal-link" target="_blank" rel="noopener noreferrer">{p.offer.title}</a>}</span>
-      <span className="right"><b>{money(p.cents)}</b>{p.cents===options[0].cents&&<small className="green">Najceneje</small>}</span></div>
+      <small>{p.pack||f.unit}{p.pack?' · Drugo pakiranje':''}</small>
+      {isSale(p)?<><small className="orange">Akcija · {p.source}</small><Promotion p={p} prices={data.prices}/></>:<small>{p.source==='Splet'?'Splet':'Redna'} · {dateText(p.date)}</small>}{p.offer&&<a href={p.offer.link} className="deal-link" target="_blank" rel="noopener noreferrer">{p.offer.title}</a>}</span>
+      <span className="right"><b>{money(p.cents)}</b>{unit&&<small>{unit.label}</small>}{options.length>1&&(unit?unit.value===options[0].unit?.value:p.cents===options[0].p.cents)&&<small className="green">{unit?'Najceneje na '+unit.unit:'Najceneje'}</small>}</span></div>
     })}
+    {!history&&options.some(o=>o.p.pack)&&<p className="hint">Primerjava je urejena po ceni na enoto. Načrt upošteva tvoje pakiranje, da ostane količina na seznamu enaka.</p>}
     {!(history?log:options).length&&<p>Ni {history?'vnosov':'veljavnih cen v izbranih trgovinah'}.</p>}
     {!f.hidden&&<>
-      {data.stores.some(s=>s.id==='dm'&&s.active)&&!f.sample&&<a target="_blank" rel="noopener noreferrer" className="textbtn" href={options.find(p=>p.store==='dm')?.offer?.link||'https://www.dm.si/search?query='+encodeURIComponent(f.name+' '+f.unit)}>Odpri v dm <ChevronRight size={16}/></a>}
+      {data.stores.some(s=>s.id==='dm'&&s.active)&&!f.sample&&<a target="_blank" rel="noopener noreferrer" className="textbtn" href={options.find(o=>o.p.store==='dm'&&!o.p.pack)?.p.offer?.link||'https://www.dm.si/search?query='+encodeURIComponent(f.name+' '+f.unit)}>Odpri v dm <ChevronRight size={16}/></a>}
       <button className="btn primary full" onClick={()=>show('price')}><Tag/>Vnesi novo ceno</button>
       <button className="btn full" onClick={toggle}>{line?<Minus/>:<Plus/>}{line?'Odstrani s seznama':'Dodaj na seznam'}</button>
       <button className="textbtn delete" onClick={()=>show('delete')}><Trash2 size={16}/>Odstrani iz mojih izdelkov</button>
@@ -368,17 +379,23 @@ function FoodForm({initial,data,prefill,onList,save}:{initial?:Food,data:Data,pr
 function PriceForm({f,data,save,scan}:{f:Food,data:Data,save:Write,scan:()=>void}){
   const active=data.stores.filter(s=>s.active)
   const [price,set]=useState(freshPrice(active[0].id))
+  const [size,resize]=useState(f.unit)
+  const other=differentSize(f,size)
+  const unit=perUnit(asCents(price.amount),size)
   const [error,warn]=useState('')
   return <form onSubmit={e=>{
     e.preventDefault()
     const amount=asCents(price.amount)
     if(price.regular&&asCents(price.regular)<=amount)return warn('Redna cena naj bo višja od akcijske cene.')
     if(!amount)return warn('Vpiši pozitivno ceno, na primer 1,29.')
-    save({foods:f.sample?[{...f,sample:false}]:[],prices:[{id:uid(),store:price.store,date:price.date,until:price.until||undefined,promo:price.sale,regular:asCents(price.regular)||undefined,
+    if(size.trim()!==f.unit&&!other&&(!quantity(size)||quantity(size)?.key!==quantity(f.unit)?.key))return warn('Vnesi pakiranje z enako vrsto enote kot na seznamu.')
+    save({foods:f.sample?[{...f,sample:false}]:[],prices:[{id:uid(),pack:other?size.trim():undefined,store:price.store,date:price.date,until:price.until||undefined,promo:price.sale,regular:asCents(price.regular)||undefined,
       food:f.id,at:new Date().toISOString(),source:'Ročno',cents:amount}]},'Cena je shranjena.')
   }}>
     <div className="itemtitle"><Art index={f.icon}/><span><b>{f.name}</b><small>{f.unit}</small></span></div>
+    {quantity(f.unit)&&<label>Pakiranje v trgovini<input value={size} onChange={e=>resize(e.target.value)} maxLength={100} required/></label>}
     <PriceFields stores={active} val={price} set={set}/>
+    {unit&&asCents(price.amount)>0&&<p className="hint">{unit.label}{other?' · Drugo pakiranje se shrani za primerjavo.':''}</p>}
     {error&&<p className="error">{error}</p>}
     <button className="btn primary full">Shrani ceno</button><button type="button" className="btn full" onClick={scan}><Camera/>Skeniraj ceno</button>
   </form>
@@ -392,7 +409,7 @@ function StoreForm({initial,data,save}:{initial?:Store,data:Data,save:Write}){
     if(data.stores.some(s=>s.id!==initial?.id&&norm(s.name)===norm(name)))return warn('To trgovino že imaš.')
     if(!name.trim())return warn('Vpiši ime trgovine.')
     if(url&&!url.startsWith('https://'))return warn('Povezava naj se začne s https://')
-    save({stores:[{id:initial?.id||uid(),name:name.trim(),card:initial?.card,active:initial?.active??true,flyer:url.trim()||undefined}]},'Trgovina je shranjena.')
+    save({stores:[{id:initial?.id||uid(),name:name.trim(),webDaily:initial?.webDaily,card:initial?.card,active:initial?.active??true,flyer:url.trim()||undefined}]},'Trgovina je shranjena.')
   }}>
     <label>Ime trgovine<input data-focus maxLength={65} required value={name} onChange={e=>set(e.target.value)}/></label>
     <label>Povezava do letaka (neobvezno)<input type="url" maxLength={500} placeholder="https://" value={url} onChange={e=>link(e.target.value)}/></label>
