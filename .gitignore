@@ -1,0 +1,17 @@
+node_modules/
+tools/*.png
+tools/test-ids.txt
+*.tar
+.impeccable/config.local.json
+
+.env*
+.private/
+local-dist/
+*.log
+# Retired Sites checkout and local experiments
+/kosarica/
+/.impeccable/
+/tools/*
+!/tools/*-qa.mjs
+!/tools/open-local.mjs
+/server/qa_*.ts
