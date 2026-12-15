@@ -2,6 +2,12 @@
 
 Lokalna aplikacija je v korenu projekta Trgovina. Odprite [Košarico](http://127.0.0.1:5173/) na računalniku, na katerem je zagnan strežnik. Za ponovni zagon po izklopu uporabite **Zaženi Košarico.cmd** ali v tej mapi zaženite `npm start`. Za delo s podatki v Neonu in ponudbami je potrebna internetna povezava.
 
+## Vercel
+
+Vercel streže vmesnik iz `local-dist` in zahteve za prijavo, sinhronizacijo in ponudbe prek funkcije `api/[route].ts`. Nastavite strežniško spremenljivko `DATABASE_URL` za okolje Production na obstoječo zbirko Neon in ponovno objavite aplikacijo. Povezave do zbirke ne vpisujte v odjemalsko kodo. Za prijavo uporabite isti račun kot v lokalni aplikaciji. Prva registracija je omejena na lokalni računalnik.
+
+V spletni različici lahko poiščete izdelke, odprete njihove povezave in kopirate seznam. Samodejni prenos v okno Brave ostaja na računalniku z zagnano lokalno Košarico. Iskanje cen uporablja ločen strežniški Chromium. Pri nedosegljivih straneh je pregled lahko delen.
+
 ## Prva prijava
 
 Na računalniku izberite **Ustvari račun**. Vnesite e-naslov in geslo z vsaj 12 znaki. E-naslov se uporablja kot uporabniško ime. Aplikacija ima en zasebni račun za vse vaše naprave. Nadaljnje registracije so izključene. Geslo shranite na varno, saj ponastavitev po e-pošti ni nastavljena. V nastavitvah sta odjava in izvoz podatkov.
@@ -43,6 +49,6 @@ Privzeti naslov 127.0.0.1 deluje na tem računalniku. Strežnik ni javno objavlj
 
 Za izvorno kodo uporabljajte **src/**, **server/** in **tests/** v korenu. Podmapa **kosarica/** je starejši projekt za Sites. Njegov objavljeni strežnik je umaknjen in vrača HTTP 410. Vtičnik Sites nima funkcije za izbris projekta in stare zbirke D1.
 
-Uporabljajte Node.js 24 ali novejšega. Za novo namestitev zaženite `npm ci`, nato `npx playwright install chromium` za dm. Nastavite DATABASE_URL v .env.local. Ukaz `npm run db:setup` pripravi shemo kosarica. Na tem računalniku je to že opravljeno. `npm run dev` preveri tipe, zgradi aplikacijo in zažene strežnik. `npm test` zažene lokalne preizkuse brez pisanja v bazo. `node --env-file=.env.local tools/local-qa.mjs --prices --dm` preveri prijavo, iskanje cen v SPAR in dm ter usklajevanje načrta v ločeni začasni shemi Neon. Ob koncu odstrani le to testno shemo.
+Uporabljajte Node.js 24.2 ali novejšega. Za novo namestitev zaženite `npm ci`, nato `npx playwright install chromium` za dm. Nastavite DATABASE_URL v .env.local. Ukaz `npm run db:setup` pripravi shemo kosarica. Na tem računalniku je to že opravljeno. `npm run dev` preveri tipe, zgradi aplikacijo in zažene strežnik. `npm test` zažene lokalne preizkuse brez pisanja v bazo. `node --env-file=.env.local tools/local-qa.mjs --prices --dm --vercel` preveri prijavo, iskanje cen v SPAR in dm ter usklajevanje načrta v ločeni začasni shemi Neon. Ob koncu odstrani le to testno shemo.
 
 Strežnik streže samo local-dist. Brskalnik pošilja vnose lokalnemu API-ju, ki uporablja Neon Postgres. Podatki iz Sites so bili preneseni v shemo kosarica po vrstnem redu dogodkov. Zasebna varnostna kopija je v .private/sites-events.json. Mape .private, datoteke .env.local in dnevnikov ne objavljajte.

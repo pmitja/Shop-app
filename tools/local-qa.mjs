@@ -59,6 +59,11 @@ try{
     await p.screenshot({path:'tools/confirmed-dm.png'})
     await p.getByRole('button',{name:'Zapri'}).click()
   }
+  if(process.argv.includes('--vercel')){
+    const {verifyHosted}=await import('./vercel-qa.mjs')
+    const {createApp}=await import('../'+s)
+    await verifyHosted(createApp,user)
+  }
   const second=await call('/api/login',user)
   assert.equal(second.status,200)
   const cookie=second.headers.get('set-cookie').split(';')[0]

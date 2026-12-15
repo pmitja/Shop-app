@@ -1,4 +1,5 @@
-import {chromium,type Page} from 'playwright'
+import type {Page} from 'playwright'
+import {searchBrowser} from './search-browser.ts'
 import {type Market,type SearchProduct,sku,searchURL} from '../src/online.ts'
 import type {Food} from '../src/model.ts'
 import {readQuote,webPrices} from './quotes.ts'
@@ -40,7 +41,7 @@ export async function visibleProducts(page:Page,key:Market,term:string){
   return [...products.values()].slice(0,55)
 }
 export async function search(key:Market,term:string){
-  const browser=await chromium.launch()
+  const browser=await searchBrowser()
   try{
     const page=await browser.newPage({locale:'sl-SI'})
     await page.route('**/*',r=>['font','image','media'].includes(r.request().resourceType())?r.abort():r.continue())
@@ -51,7 +52,7 @@ export async function search(key:Market,term:string){
 // Process a bounded batch in isolated pages. A failing query never drops the
 // prices from other favorites. Only the search term goes to the retailer.
 export async function quoteBatch(store:Market,foods:Food[],today:string){
-  const browser=await chromium.launch()
+  const browser=await searchBrowser()
   const at=new Date().toISOString()
   const timer=setTimeout(()=>void browser.close().catch(()=>{}),75000)
   const prices:ReturnType<typeof webPrices>=[]

@@ -16,19 +16,23 @@ function Root(){
   async function check(){
     try{
       const res=await fetch('/api/session',{cache:'no-store'})
+      if(res.status===404||!res.headers.get('content-type')?.includes('application/json')&&res.ok){
+        warn('Strežnik za prijavo ni na voljo. Preveri objavo aplikacije.')
+        return
+      }
       if(!res.ok)throw Error()
       set(await res.json())
     }catch{warn('Povezava z zbirko ni uspela. Preveri povezavo in poskusi znova.')}
   }
   useEffect(()=>{
     void check()
-    const expire=()=>set({setup:false,local:true,authenticated:false})
+    const expire=()=>set({setup:false,local:false,authenticated:false})
     window.addEventListener('expired',expire)
     function changed(e:StorageEvent){if(e.key==='signed-out')expire()}
     window.addEventListener('storage',changed)
     return ()=>{window.removeEventListener('expired',expire);window.removeEventListener('storage',changed)}
   },[])
-  if(session?.authenticated)return <Page/>
+  if(session?.authenticated)return <Page local={session.local}/>
   const first=session?.setup
   return <main className="signin">
     <div className="entrypanel panel">

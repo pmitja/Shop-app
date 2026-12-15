@@ -1,4 +1,4 @@
-import {chromium} from 'playwright'
+import {searchBrowser} from '../../server/search-browser.ts'
 import {norm,asCents,type Food} from '../model.ts'
 import type {Deal} from './match.ts'
 import type {Feed} from './feeds.ts'
@@ -19,7 +19,7 @@ export function dmItem(label:string,link:string,today:string):Deal|undefined{
 export async function dm(foods:Food[],today:string):Promise<Feed>{
   const relevant=categories.filter(c=>foods.some(f=>c.match.test(norm(f.name))))
   if(!relevant.length)return {deals:[],partial:false}
-  const browser=await chromium.launch()
+  const browser=await searchBrowser()
   const timer=setTimeout(()=>void browser.close(),51000)
   try{
     const deals=new Map<string,Deal>()

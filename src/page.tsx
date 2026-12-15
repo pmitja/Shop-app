@@ -21,11 +21,11 @@ const titles:Record<View,string>={plan:'Načrt nakupa',online:'Spletna košarica
 type Write=(change:Omit<Change,'id'>,message?:string)=>void
 const priceOrder=(a:Price,b:Price)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at)
 
-export default function Page(){
+export default function Page({local}:{local:boolean}){
   const state=useBasket()
-  return state.data?<App {...state} data={state.data}/>:<div className="loading"><Brand/></div>
+  return state.data?<App {...state} data={state.data} local={local}/>:<div className="loading"><Brand/></div>
 }
-function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket>&{data:Data}){
+function App({data,commit,sync,storageError,refresh,local}:ReturnType<typeof useBasket>&{data:Data,local:boolean}){
   const [page,setPage]=useState(0)
   const [tab,setTab]=useState(0)
   const [store,setStore]=useState('')
@@ -209,7 +209,7 @@ function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket
     </main>
     {view&&<Modal key={view} title={view==='item'&&chosen?chosen.name:titles[view]} close={()=>show(null)}>
       {view==='plan'&&<PlanPicker data={data} plans={plans} save={strategy=>{save({strategy},'Seznam je razporejen po trgovinah.');reset();show(null)}}/>}
-      {view==='online'&&currentMarket&&<OnlineCart store={{...currentMarket,id:market}} rows={items} commit={commit}/>}
+      {view==='online'&&currentMarket&&<OnlineCart local={local} store={{...currentMarket,id:market}} rows={items} commit={commit}/>}
       {view==='pickup'&&<Pickup transfer={()=>online('dm')} data={data} items={pickup} add={name=>{go(0);open(name,'new')}}/>}
       {view==='flyers'&&<FlyerPanel data={data} commit={commit} model={flyers} catalog={()=>go(1)}/>}
       {view==='add'&&<Picker {...{allFoods,data,addOrRemove,open}} done={()=>{go(0)}}/>}
@@ -230,7 +230,7 @@ function App({data,commit,sync,storageError,refresh}:ReturnType<typeof useBasket
         <p>Prihranek sešteva pozitivne razlike do naslednje cene za izbrano količino. V načrtu nakupa primerjamo zneske za še nekupljene izdelke. Če izbereš manj trgovin, lahko za nekatere izdelke plačaš več. Prevoz in izdelki brez primerljive cene niso vključeni.</p>
         <p>Znesek je ocena. Izberi izdelek za pregled cen in datumov.</p>{data.demo&&<p>Cene vzorčnih izdelkov so izmišljene. Ko vpišeš svojo ceno za vzorčni izdelek, se njegove vzorčne cene izbrišejo.</p>}</>}
       {view==='settings'&&<><div className="status"><CloudCheck size={22}/>{sync==='online'?'Podatki so usklajeni':sync==='loading'?'Povezovanje …':'Podatki čakajo na uskladitev'}</div>
-        <p>Podatki se shranjujejo v Neon. Na drugi napravi uporabi isti račun in naslov lokalnega strežnika v svojem omrežju.</p>
+        <p>Podatki se shranjujejo v Neon. Na drugi napravi se prijavi z istim računom. Samodejno polnjenje spletne košarice je na voljo v lokalni aplikaciji na računalniku.</p>
         <button className="btn full" onClick={async()=>{
           try{
             const r=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})

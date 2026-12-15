@@ -1,18 +1,19 @@
 import {useEffect,useRef,useState} from 'react'
-import {Check,ChevronRight,ExternalLink,LoaderCircle,Search,ShoppingCart} from 'lucide-react'
+import {Check,Copy,ChevronRight,ExternalLink,LoaderCircle,Search,ShoppingCart} from 'lucide-react'
 import {type Change,type Food,type ProductLink,type Row,type Store,foodKey,money} from './model'
 import {type Market,type Progress,type CartEntry,chosenProduct,shopRows,sku,type SearchProduct,type PackConfirmation,alternatePack,confirmedCount,searchMatches,searchURL,transferSize,displayWeight} from './online'
 import {perUnit} from './units'
 import {Logo} from './ui'
 
-type Props={store:Store&{id:Market},rows:Row[],commit:(c:Omit<Change,'id'>)=>void}
+type Props={local:boolean,store:Store&{id:Market},rows:Row[],commit:(c:Omit<Change,'id'>)=>void}
 async function request<T>(op:string,store:Market,body:object={}):Promise<T>{
-  const res=await fetch('/api/shop/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store,...body}),signal:AbortSignal.timeout(36000)})
+  const res=await fetch(op==='shop-search'?'/api/shop-search':'/api/shop/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store,...body}),signal:AbortSignal.timeout(36000)})
   if(!res.ok)throw Error(res.status===403?'Odpri Košarico na računalniku, kjer je zagnan strežnik.':res.status===401?'Prijavi se znova.':'Trgovina se ni odzvala. Poskusi znova.')
   return res.json()
 }
 type Options={term?:string,results?:SearchProduct[],confirmation?:PackConfirmation,loading?:boolean,error?:string}
-export function OnlineCart({store,rows,commit}:Props){
+export function OnlineCart({store,rows,commit,local}:Props){
+  const [copied,mark]=useState('')
   const key=store.id
   const pending=rows.filter(r=>!r.f.sample&&!r.line.done&&!r.f.hidden)
   const [picked,pick]=useState(()=>shopRows(rows,key).map(r=>r.f.id))
@@ -48,7 +49,7 @@ export function OnlineCart({store,rows,commit}:Props){
   }
   useEffect(()=>{
     alive.current=true
-    void send('status')
+    if(local)void send('status')
     return ()=>{alive.current=false}
   },[])
   useEffect(()=>{
@@ -63,7 +64,7 @@ export function OnlineCart({store,rows,commit}:Props){
     const term=options[f.id]?.term??f.name
     patch(f,{loading:true,error:'',results:undefined,term})
     try{
-      const data=await request<SearchProduct[]>('search',key,{term})
+      const data=await request<SearchProduct[]>(local?'search':'shop-search',key,{term})
       const qty=rows.find(r=>r.f.id===f.id)!.line.qty
       const results=searchMatches(f,qty,term,key,data)
       patch(f,{results,loading:false})
@@ -80,6 +81,7 @@ export function OnlineCart({store,rows,commit}:Props){
   return <section className="online">
     <div className="onintro"><Logo store={store}/><b>{store.name} · {key==='spar'?'Osebni prevzem':'Spletni nakup'}</b></div>
     <p className="hint">Izbrani so še nekupljeni izdelki za {store.name}. Iskanje pošlje trgovini ime izdelka. Izberi pravo pakiranje, da si ga zapomnimo. Izdelke za ročni nakup odkljukaj.</p>
+    {!local&&<p className="hint">Na tej napravi odpri povezave do izdelkov in jih dodaj v trgovini. Samodejni prenos v Brave deluje v lokalni Košarici na računalniku.</p>}
     {!pending.length&&<p>Dodaj svoje izdelke na nakupovalni seznam. Vzorčni in kupljeni izdelki so izključeni.</p>}
     {idle&&linked.filter(x=>!x.item).length>1&&<button className="textbtn" onClick={async()=>{
        for(const {row,item} of linked){
@@ -122,6 +124,7 @@ export function OnlineCart({store,rows,commit}:Props){
           <a target="_blank" rel="noopener noreferrer" href={item.url}>{item.title} <ExternalLink size={13}/></a>
           {!locked&&<button className="textbtn" disabled={inFlight} onClick={()=>patch(f,{term:editing?undefined:f.name})}>{editing?'Prekliči':'Spremeni'}</button>}
         </div>}
+        {!local&&!item&&<a className="textbtn" target="_blank" rel="noopener noreferrer" href={searchURL(key,o.term||f.name)}>Odpri v trgovini <ExternalLink size={14}/></a>}
         {item&&conversion(item.title)}
         {item&&savedAlt&&!editing&&!locked&&<>
           <small>Na seznamu imaš {savedAlt.goal}. {chosenCount?'Izbrana količina velja samo za ta nakup.':'Izberi količino za ta nakup.'}</small>
@@ -147,7 +150,7 @@ export function OnlineCart({store,rows,commit}:Props){
               return <div key={d.url}><button disabled={inFlight||!transferSize(f,line.qty,d.title,key).valid} onClick={()=>choose(f,d)}><Check size={16}/><span>{d.title}{quote(d)}{conversion(d.title)}</span></button><a aria-label={'Odpri '+d.title} href={d.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/></a></div>
             })}
           </div>}
-          {(o.error||o.results?.every(d=>d.unavailable))&&<a className="textbtn" href={searchURL(key,o.term||f.name)} target="_blank" rel="noopener noreferrer">Preveri v trgovini <ExternalLink size={13}/></a>}
+          {(local||item)&&(o.error||o.results?.every(d=>d.unavailable))&&<a className="textbtn" href={searchURL(key,o.term||f.name)} target="_blank" rel="noopener noreferrer">Preveri v trgovini <ExternalLink size={13}/></a>}
         </>}
       </div>
     })}
@@ -161,7 +164,17 @@ export function OnlineCart({store,rows,commit}:Props){
     {dup&&<p role="alert">Dve vrstici sta povezani z istim izdelkom. Eno odkljukaj in združi količini na seznamu.</p>}
     <div className="stickybottom onbottom" aria-live="polite">
       {error&&<><p role="alert">{error}</p><button className="textbtn" onClick={()=>void send('status')}>Preveri stanje</button></>}
-      {!locked&&!!selected.length&&<>
+      {!local&&!!selected.length&&<>
+        <button className="btn primary full" onClick={async()=>{
+          const list=linked.map(({row:{line,f},item})=>{
+            const n=item&&confirmedCount(f,line.qty,item,key,options[f.id]?.confirmation)
+            return n&&item?n+' × '+item.title:line.qty+' × '+f.name+' · '+f.unit
+          })
+          try{await navigator.clipboard.writeText(list.join('\n'));mark('Seznam je kopiran.')}catch{mark('Kopiranje ni na voljo v tem brskalniku.')}
+        }}><Copy/>Kopiraj seznam za {store.name}</button>
+        {copied&&<small>{copied}</small>}
+      </>}
+      {local&&!locked&&!!selected.length&&<>
         {progress?.phase==='closed'&&<small>{progress.note||'Okno trgovine je zaprto. Ponovni prenos odpre novo košarico.'}</small>}
         <small>Pripravljeno {ready.length} od {selected.length}. V ločenem oknu trgovine pregledaš cene in sama oddaš naročilo.</small>
         <button className="btn primary full" disabled={!idle||dup||progress===undefined||!!error||ready.length!==selected.length||selected.some(r=>options[r.f.id]?.term!==undefined&&!!chosenProduct(r,key))} onClick={()=>void send('start',{items:ready})}>
