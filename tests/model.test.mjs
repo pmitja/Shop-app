@@ -63,6 +63,26 @@ test('Etiketa lahko vsebuje ceno v drugi vrstici',()=>{
   assert.equal(r.amount,'1,19')
   assert.equal(r.sale,true)
 })
+test('Pri naročilu je večdelno pakiranje ločeno od kupljene količine in cene',()=>{
+  const rows=parse([
+    'JOGURT SKYR, MU, 2X140G 1 × 1,99 €',
+    'PUDING ČOKOLADA, 125G 2 × 0,49 €',
+    'KOKOŠJA PAŠTETA, 4X95G 1 × 5,68 €',
+    'BIO VREČKA 2 × 0,20 €'
+  ].join('\n'),[{id:'small',name:'Puding',unit:'125 g'},{id:'large',name:'Puding',unit:'200 g'}])
+  assert.deepEqual(rows.map(r=>[r.name,r.unit,r.qty,r.amount,r.food]),[
+    ['JOGURT SKYR, MU','2 × 140 g','1','1,99',''],
+    ['PUDING ČOKOLADA','125 g','2','0,49','small'],
+    ['KOKOŠJA PAŠTETA','4 × 95 g','1','5,68',''],
+    ['BIO VREČKA','','2','0,20','']
+  ])
+})
+test('Neprebrana količina ali cena ostane prazna in postavka neoznačena',()=>{
+  const rows=parse('MASLO, 250G ? × 2,69 €\nMASLO, 250G 2 × ? €\nMASLO, 200G 1 × 2,00 €',sample().foods)
+  assert.deepEqual(rows.map(r=>[r.qty,r.amount,r.enabled]),[
+    ['','2,69',false],['2','',false],['1','2,00',false]
+  ])
+})
 test('Pri več enako dobrih ujemanjih izbiro prepusti kupcu',()=>{
   const foods=[{name:'Čokoladni puding',id:'a'},{name:'Vaniljev puding',id:'b'}]
   assert.equal(parse('PUDING 0,99',foods)[0].enabled,false)

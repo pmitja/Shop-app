@@ -1,13 +1,18 @@
 import {norm,uid,asCents,preference,lactoseFree,type Food} from './model.ts'
+import {packLabel} from './units.ts'
 
 export type Entry={id:string,original:string,food:string,name:string,unit:string,amount:string,qty:string,regular:string,sale:boolean,enabled:boolean}
-export function candidate(text:string,foods:Food[]) {
+export function candidate(text:string,foods:Food[],unit='') {
   const clean=(s:string)=>norm(s).replace(/[^a-z0-9]+/g,' ').trim()
   const t=clean(text)
   if(!t) return ''
   const words=t.split(' ').filter(w=>w.length>=3)
   const free=lactoseFree(text)
-  const rated=foods.filter(f=>!f.hidden&&(free||preference(f)!=='only')).map(f=>{
+  const rated=foods.filter(f=>{
+    if(f.hidden||(!free&&preference(f)==='only'))return false
+    const size=unit&&(packLabel(f.unit)||packLabel(f.name))
+    return !size||size===unit
+  }).map(f=>{
     const n=clean(f.name)
     const parts=n.split(' ').filter(w=>w.length>=3)
     const match=parts.filter(w=>words.some(x=>x===w||(x.length>=4&&w.length>=4&&(x.startsWith(w)||w.startsWith(x))))).length
@@ -27,12 +32,30 @@ const mult=/(\d{1,4}(?:[.,]\d{1,3})?)\s*(?:kg|kos|kom)?\s*[x×*]\s*(\d{1,5}[.,]\
 function describe(text:string) {
   return text.replace(mult,' ').replace(price,' ').replace(/^\s*\d{5,}\s*/, '').replace(/\s+(?:eur|[a-z])\s*$/i,'').replace(/[€*]/g,'').trim()
 }
+// In an order the last multiplier is the purchased quantity. An earlier
+// multiplier (e.g. 2X140G) is part of the product's retail pack.
+function orderEntry(line:string,foods:Food[]){
+  const match=line.match(/^(.+?)\s+(\d{1,4}|\?)\s*×\s*(\d{1,5}[.,]\d{2}|\?)\s*€$/)
+  if(!match)return
+  const [,title,qty,price]=match
+  const suffix=title.match(/[\s,]+((?:\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*[a-z]+)$/i)
+  const unit=suffix?packLabel(suffix[1])||'':''
+  const name=unit&&suffix?title.slice(0,suffix.index):title
+  const food=candidate(name,foods,unit)
+  const row=entry(food,name,price==='?'?'':price.replace('.',','),qty==='?'?'':qty,line)
+  row.unit=unit
+  row.sale=/akcij|znizan/i.test(norm(name))
+  if(!row.qty||!row.amount)row.enabled=false
+  return row
+}
 export function parse(text:string,foods:Food[],label=false,preselect='') {
   const lines=text.split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean)
   const rows:Entry[]=[]
   let prev=''
   for(const line of lines){
     if(ignore.test(norm(line)) || /-\s*\d+[.,]\d{2}/.test(line)){prev='';continue}
+    const order=!label&&orderEntry(line,foods)
+    if(order){rows.push(order);prev='';continue}
     const matches=Array.from(line.matchAll(price))
     if(!matches.length){prev=line;continue}
     const multMatch=line.match(mult)

@@ -35,7 +35,8 @@ export function Scan({data,initial,foodId,storeId,save}:ScanProps){
       const iso=d[3]+'-'+d[2].padStart(2,'0')+'-'+d[1].padStart(2,'0')
       if(iso<=day()&&Number.isFinite(Date.parse(iso)))setDate(iso)
     }
-    warn(!result.length?'Cen ni bilo mogoče prebrati. Popravi besedilo ali ročno dodaj vrstico.':'')
+    warn(!result.length?'Cen ni bilo mogoče prebrati. Popravi besedilo ali ročno dodaj vrstico.':
+      result.some(r=>!r.amount||!r.qty)?'Nekaterih cen ali količin ni bilo mogoče prebrati. Dopolni prazna polja.':'')
   }
   async function upload(f?:File){
     if(!f)return
@@ -46,8 +47,10 @@ export function Scan({data,initial,foodId,storeId,save}:ScanProps){
     const timeout=setTimeout(()=>{abort.abort();warn('Branje traja predolgo. Poskusi z ostrejšo sliko.');setProgress(-1)},75000)
     abort.signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true})
     try{
-      const input=await readPhoto(f,setProgress,abort.signal)
-      if(!abort.signal.aborted)detect(input)
+      const {text,order}=await readPhoto(f,setProgress,abort.signal)
+      if(abort.signal.aborted)return
+      if(order)setMode('receipt')
+      detect(text,order?'receipt':mode)
     } catch {if(!abort.signal.aborted)warn('Slike ni mogoče prebrati. Preveri povezavo ali izberi jasnejšo sliko JPG ali PNG.')}
     finally{clearTimeout(timeout);if(!abort.signal.aborted)setProgress(-1)}
   }
@@ -99,7 +102,7 @@ export function Scan({data,initial,foodId,storeId,save}:ScanProps){
       if(m===mode)return
       setMode(m);warn('');if(text)detect(text,m);else setRows([])
     }}>{m==='receipt'?'Račun':'Cenovna etiketa'}</button>)}</div>
-    <p>{receipt?'Fotografiraj raven račun v dobri svetlobi. Pred potrditvijo preveri cene in ujemanja s svojimi izdelki.':'Fotografiraj eno etiketo ali izberi izrez iz letaka. Preveri, ali cena velja za tvoje pakiranje.'}</p>
+    <p>{receipt?'Fotografiraj račun ali izberi posnetek zaslona naročila. Pred potrditvijo preveri izdelke, cene in količine.':'Fotografiraj eno etiketo ali izberi izrez iz letaka. Preveri, ali cena velja za tvoje pakiranje.'}</p>
     <div className="photoactions">
       {(['camera','gallery'] as const).map((source,i)=><label key={source} className={'btn filebtn '+(i?'':'primary')}>{i?<ImagePlus/>:<Camera/>}{i?'Izberi sliko':'Fotografiraj'}<input aria-label={i?'Izberi sliko':'Fotografiraj'} disabled={progress>=0} type="file" capture={!i?'environment':undefined} accept="image/*" onChange={e=>{void upload(e.target.files?.[0]);e.target.value=''}}/></label>)}
     </div>

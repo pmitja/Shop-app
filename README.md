@@ -21,6 +21,7 @@ V Neonu je shranjenih šest dogodkov iz prvotne aplikacije. Če so še prisotni 
 - Če je pri ponudbi navedena dodatna znamka ali različica, označite **To je moj izdelek**. Izbira se shrani. Pri mlečnih izdelkih imajo prednost potrjene različice brez laktoze. Po potrebi izberite **Samo brez laktoze**.
 - Akcijska cena velja do vključno navedenega datuma. Če iztek ni znan, se upošteva samo na dan opažanja. Podatek **Delno** pomeni nepopoln pregled. Prej potrjene veljavne ponudbe lahko ostanejo do izteka. Letaki z neberljivim besedilom in nejasnimi pogoji lahko vsebujejo dodatne ponudbe. Za Müller odprite letak in vnesite ali skenirajte ceno.
 - Pod **Trgovine → Spletni nakup in prevzem** so bližnjice do izbranih izdelkov v dm. V trgovini dm opravite nakup in izberite prevzem. Aplikacija ne oddaja naročil. Znesek spletnega nakupa je vsota znanih cen za prikazane količine, brez stroškov dostave.
+- Pod **Skeniraj račun → Izberi sliko** lahko naložite tudi posnetek naročila SPAR. Na sliki naj bosta vsaj dve postavki z vidnimi cenami in temnimi krogi s količinami na desni. Pri novem izdelku izberite **+ Nov izdelek** in preverite pakiranje. Oznaka 2 × 140 g na primer pomeni eno pakiranje dveh lončkov. Število kupljenih pakiranj je v krogu.
 - Preden potrdite skeniran račun, preverite cene, izbrane izdelke in količine. Fotografije obdela brskalnik. Po potrditvi se kupljeni izdelki prečrtajo. Prečrtane izdelke shranite z **Zaključi nakup**.
 
 ## Načrt nakupa in primerjava pakiranj
